@@ -62,7 +62,7 @@ function Password({ sb, first, onOpen }: { sb: SupabaseClient; first: boolean; o
       ? await sb.rpc('kb_admin_set_password', { p_new: password })
       : await sb.rpc('kb_admin_unlock', { p_password: password });
     setBusy(false);
-    if (r.error) return setError(/password_too_short/.test(r.error.message) ? '6자 이상으로 정해 주세요.' : errorText(r.error.message));
+    if (r.error) return setError(/password_too_short/.test(r.error.message) ? '4자 이상으로 정해 주세요.' : errorText(r.error.message));
     if (!first && r.data !== true) return setError('비밀번호가 맞지 않습니다.');
     onOpen();
   }
@@ -70,7 +70,7 @@ function Password({ sb, first, onOpen }: { sb: SupabaseClient; first: boolean; o
   return (
     <form className="form narrow" style={{ marginInline: 'auto' }} onSubmit={submit}>
       <h2>{first ? '관리자 비밀번호 정하기' : '관리자 비밀번호'}</h2>
-      <label>{first ? '새 비밀번호 (6자 이상)' : '비밀번호'}
+      <label>{first ? '새 비밀번호 (4자 이상)' : '비밀번호'}
         <input type="password" required autoFocus autoComplete={first ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} />
       </label>
       {first && (

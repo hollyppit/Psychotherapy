@@ -41,7 +41,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare cur text;
 begin
   if not kb_is_owner() then raise exception 'not_owner'; end if;
-  if length(coalesce(p_new, '')) < 6 then raise exception 'password_too_short'; end if;
+  if length(coalesce(p_new, '')) < 4 then raise exception 'password_too_short'; end if;
   select hash into cur from kb_admin_gate;
   if cur is not null and crypt(coalesce(p_old, ''), cur) <> cur then raise exception 'wrong_password'; end if;
   insert into kb_admin_gate(id, hash) values (true, crypt(p_new, gen_salt('bf')))
