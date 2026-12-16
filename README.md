@@ -1,0 +1,13 @@
+# 사례개념화 보드 (가칭)
+
+상담자용 심리평가 통합 보드. 개발 원칙과 로드맵은 `CLAUDE.md` 참고.
+
+## 시작
+1. `npm install`
+2. `npm run dev` → 데모 모드(샘플 사례)로 바로 실행
+3. Supabase 연결: 만세력과 **다른** 새 프로젝트 생성 → `.env.example`을 `.env`로 복사해 값 입력
+   → `supabase link` 후 `supabase db push` (supabase/migrations/0001_init.sql 적용)
+4. 배포: Cloudflare Pages (build `npm run build`, output `dist`)
+
+## Claude Code로 이어가기
+프로젝트 폴더에서 `claude` 실행 후: "CLAUDE.md 로드맵 1단계 진행해줘"

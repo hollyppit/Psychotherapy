@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>심리상담 종합판단 시스템</title>
+<meta name="claude:search" content="심리학 기반 상담 지원 시스템의 작동 프로토타입. 표준 척도(PHQ-9, GAD-7), 문장완성검사, 그림검사, 행동관찰을 입력하면 영역별 근거 수렴 매트릭스를 보여주고, 최종 판단은 상담자가 기록한다. 상담자 모드와 내담자 모드를 전환할 수 있는 임상 대시보드 형태.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root,:root[data-theme]{color-scheme:light;--g:#0f9a76;--deep:#0b5c48;--lime:#e9f8ef;--sun:#ffd76a;--coral:#ff7a62;--bg:#fff;--ink:#16302a;--mute:#5d726c;--line:#e2ece7;--soft:#f4faf6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Inter",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans KR",sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.scroll{overflow-x:auto}
+body.client .pro{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.top b{font-family:"Inter Tight","Noto Sans KR";font-size:18px;color:var(--deep)}
+.mode{display:flex;border-radius:10px;overflow:hidden;border:1px solid #cfe6db;background:#fff}
+.mode button{border:0;border-radius:0;background:transparent;color:var(--deep)}
+.mode button.on{background:var(--g);color:#fff;font-weight:700}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:32px;padding:28px 0 36px;align-items:center}
+.hero h1{font-size:clamp(30px,4.4vw,48px);color:var(--deep)}
+.hero p{color:var(--mute);max-width:60ch}
+.flow{display:grid;gap:10px;background:#ffffffcc;border:1px solid #dcefe5;border-radius:16px;padding:18px}
+.src{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;color:var(--ink)}
+.bar{height:12px;background:#e3f1ea;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3cc79c,var(--g))}
+.arrow{color:var(--mute);font-size:14px;padding:6px 0 2px;border-top:1px dashed #cfe6db;margin-top:6px}
+.judge{background:var(--sun);color:#4a3a00;border-radius:12px;padding:14px 16px;font-weight:700}
+.judge small{display:block;font-weight:400;font-size:13px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+</style>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <b>심리상담 종합판단 시스템 · 프로토타입</b>
+   <div class="mode" role="group" aria-label="화면 모드">
+    <button id="mC" class="on">상담자 모드</button><button id="mK">내담자 모드</button>
+   </div>
+  </div>
+  <div class="hero">
+   <div>
+    <h1>시스템은 근거를 모으고, 판단은 상담자가 내린다</h1>
+    <p class="pro">네 가지 입력을 신뢰도에 따라 가중해서 영역별로 서로 맞아떨어지는지만 보여줍니다. 근거가 하나뿐인 신호는 ‘가설’로만 표시됩니다.</p>
+    <p class="cli" hidden>아래 검사에 편하게 답해 주세요. 정답은 없습니다. 결과는 상담 선생님과 함께 봅니다.</p>
+   </div>
+   <div class="flow pro" id="flow"></div>
+  </div>
+ </div>
+</header>
+
+<style>
+#risk{background:var(--coral);color:#2a0a05;display:none}
+#risk .wrap{padding:14px 20px;font-weight:500}
+#risk b{font-weight:700}
+</style>
+<div id="risk" class="pro" role="alert"><div class="wrap"><b>위험 신호 감지</b> — PHQ-9 9번 문항 또는 행동관찰에서 자해·죽음 관련 응답이 있습니다. 종합 판단보다 먼저 안전 평가(계획·수단·시기·보호요인)를 진행하세요. 위기 연계: 자살예방상담전화 109, 응급 시 119.</div></div>
+
+<style>
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs button{flex:none;border:0;background:transparent}
+nav.tabs button.on{background:var(--g);color:#fff}
+main{display:flex;flex-direction:column}
+main section{display:none;padding:28px 0 56px}
+main section.on{display:block}
+body:not(.client) main section{display:block;border-bottom:1px solid var(--line);padding:32px 0 40px;scroll-margin-top:64px}
+body:not(.client) #t-sum{order:-1}
+.ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}
+.ev .card h3{font-size:18px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ev ul{margin:8px 0 0;padding-left:1.1em;font-size:14px}
+.ev li{margin:3px 0}
+.ev li span{color:var(--mute)}
+.lead{color:var(--mute);max-width:70ch;margin:8px 0 20px}
+.sample{font-size:13px;color:var(--mute)}
+h2{font-size:clamp(24px,3vw,32px)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-width:44px;padding:0 10px;font-size:14px}
+.opts button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.score{display:flex;flex-wrap:wrap;gap:24px;margin:16px 0}
+.score div{font-size:14px;color:var(--mute)}
+.score strong{display:block;font:700 40px/1 "Inter Tight";color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+@media(max-width:600px){.q{grid-template-columns:1fr}}
+</style>
+<nav class="tabs"><div class="wrap" id="tabs"></div></nav>
+
+<main class="wrap">
+ <section id="t-scale">
+  <h2>표준 척도</h2>
+  <p class="lead">지난 2주 동안 아래 문제로 얼마나 자주 불편을 겪었는지 골라 주세요. <span class="pro">— 신뢰도·타당도가 검증된 축. 종합 판단의 기준점 역할을 합니다(PHQ-9·GAD-7은 무료 공개 척도).</span></p>
+  <p class="sample pro">샘플 내담자 응답이 미리 채워져 있습니다.</p>
+  <div class="grid2">
+   <div><h3>PHQ-9 (우울)</h3><div id="phq"></div></div>
+   <div><h3>GAD-7 (불안)</h3><div id="gad"></div></div>
+  </div>
+  <div class="score pro" id="scoreBox"></div>
+ </section>
+
+ <style>
+ .sct{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .sct label{font-weight:500}
+ .sct input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+ .tag{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+ .tag button{min-height:36px;font-size:13px;padding:0 10px}
+ .tag button.on.n{background:var(--coral);border-color:var(--coral);color:#2a0a05}
+ .tag button.on.z{background:var(--soft)}
+ .tag button.on.p{background:var(--sun);color:#4a3a00;border-color:var(--sun)}
+ </style>
+ <section id="t-sct">
+  <h2>문장완성검사</h2>
+  <p class="lead">문장의 앞부분을 보고 떠오르는 대로 이어 써 주세요. <span class="pro">— 문항은 이 프로토타입용 자체 작성 문항입니다. 응답의 정서 방향은 상담자가 코딩합니다(자동 감정분석은 오판 위험이 커서 보조로만 써야 함).</span></p>
+  <div id="sct"></div>
+ </section>
+
+ <style>
+ .pad{display:grid;gap:10px}
+ canvas{width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:12px;background:#fff;touch-action:none}
+ .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .chk{display:grid;gap:2px}
+ .chk label{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+ .chk input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--g)}
+ .chk small{display:block;color:var(--mute);font-size:13px}
+ .warn{background:var(--soft);border-left:4px solid var(--coral);padding:10px 14px;border-radius:0 8px 8px 0;font-size:14px;margin-bottom:12px}
+ </style>
+ <section id="t-draw">
+  <h2>그림검사</h2>
+  <p class="lead">집, 나무, 사람을 한 장에 그려 주세요. 잘 그릴 필요는 없습니다.</p>
+  <div class="grid2">
+   <div class="pad">
+    <canvas id="cv" width="800" height="600" aria-label="그림 그리는 영역"></canvas>
+    <div class="row"><button id="clr">지우기</button><label class="row"><span>이미지 불러오기</span><input type="file" id="up" accept="image/*"></label></div>
+   </div>
+   <div class="pro">
+    <div class="warn">투사적 그림검사는 채점자 간 일치도와 타당도 근거가 약합니다. 여기 체크하는 특징은 ‘진단’이 아니라 면담에서 확인할 <b>질문거리</b>로만 쓰이며, 종합 가중치도 가장 낮습니다.</div>
+    <h3>상담자 관찰 특징</h3>
+    <div class="chk" id="drawChk"></div>
+   </div>
+  </div>
+ </section>
+
+ <section id="t-beh" class="pro">
+  <h2>행동관찰</h2>
+  <p class="lead">회기 중 관찰된 것만 체크합니다. 정신상태검사(MSE) 항목을 단순화한 구조화 체크리스트 — 상담자의 인상을 기록 가능한 데이터로 바꾸는 단계입니다.</p>
+  <div class="chk" id="behChk"></div>
+ </section>
+
+ <style>
+ table{border-collapse:collapse;width:100%;font-size:15px}
+ th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center}
+ th:first-child,td:first-child{text-align:start}
+ thead th{font-size:13px;color:var(--mute);font-weight:500}
+ .cell{display:inline-block;min-width:3.2em;padding:4px 6px;border-radius:6px;font-weight:700;font-size:14px}
+ .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+ .b2{background:var(--g);color:#fff}.b1{background:var(--soft);color:var(--mute)}.b0{color:var(--mute)}
+ textarea{width:100%;min-height:140px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+ .prim{background:var(--g);color:#fff;border-color:var(--g);font-weight:700}
+ .rec{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+ .rec b{font-size:15px}
+ </style>
+ <section id="t-sum" class="pro">
+  <h2 id="sumTitle">한눈에 보기 · 종합 판단</h2>
+  <p class="lead">칸 숫자는 각 출처의 신호 강도(0–100). ‘수렴’은 신호 50 이상인 독립 출처 수입니다. 두 출처 이상이 맞아떨어질 때만 작업가설로 올리고, 그 외는 면담에서 검증할 질문으로 남깁니다.</p>
+  <div class="score" id="scoreTop"></div>
+  <div class="scroll"><table><thead><tr><th>영역</th><th>척도 <span id="hw0"></span></th><th>행동 <span id="hw1"></span></th><th>문장 <span id="hw2"></span></th><th>그림 <span id="hw3"></span></th><th>가중 종합</th><th>수렴</th></tr></thead><tbody id="mx"></tbody></table></div>
+  <h3 style="margin-top:28px">영역별 근거 원자료</h3>
+  <div class="ev" id="ev"></div>
+  <div class="grid2" style="margin-top:28px">
+   <div>
+    <h3>상담자 사례개념화</h3>
+    <p class="lead" style="margin-top:6px">시스템 수치를 그대로 옮기지 말고, 면담 내용과 맥락을 더해 상담자 본인의 판단으로 작성하세요.</p>
+    <textarea id="note" placeholder="예) 우울 영역은 척도·행동·문장 세 출처가 수렴. 가족 관련은 문장검사 단일 출처라 다음 회기에 확인 필요."></textarea>
+    <div class="row" style="margin-top:10px"><label class="row"><input type="checkbox" id="ok" style="width:20px;height:20px"> 최종 판단은 상담자인 내가 내렸음을 확인</label><button class="prim" id="save">사례 DB에 저장</button></div>
+    <p id="msg" class="sample"></p>
+   </div>
+   <div><h3>사례 DB</h3><p class="sample">이 브라우저에만 저장되는 시연용 저장소입니다. 실제 내담자 정보는 넣지 마세요.</p><div id="db"></div></div>
+  </div>
+ </section>
+
+ <section id="t-kb" class="pro">
+  <h2>심리학 지식베이스</h2>
+  <p class="lead">출처별 가중치와 근거 수준. 가중치를 바꾸면 종합 판단이 즉시 다시 계산됩니다. 실제 서비스에서는 이 표가 문헌 근거와 버전 기록을 갖는 규칙 DB가 됩니다.</p>
+  <div class="scroll"><table><thead><tr><th>출처</th><th>측정 방식</th><th>근거 수준</th><th>가중치</th></tr></thead><tbody id="kb"></tbody></table></div>
+ </section>
+</main>
+
+<script>
+{
+const D={dep:'우울',anx:'불안',self:'자기개념',rel:'대인관계',fam:'가족',risk:'위험'};
+const S=[
+ {k:'scale',n:'표준 척도',m:'PHQ-9·GAD-7 자기보고, 절단점 기반',e:'높음 — 대규모 타당화',w:0.9},
+ {k:'beh',n:'행동관찰',m:'구조화 체크리스트(MSE 축약)',e:'중간 — 관찰자 편향 있음',w:0.6},
+ {k:'sct',n:'문장완성',m:'반구조화 투사, 상담자 코딩',e:'중하 — 질적 자료',w:0.45},
+ {k:'draw',n:'그림검사',m:'투사적 그림, 특징 체크',e:'낮음 — 타당도 논쟁',w:0.25}];
+const opt=['전혀','며칠','절반 이상','거의 매일'];
+const PHQ=['일 또는 여가 활동에 흥미나 즐거움이 거의 없음','기분이 가라앉거나 우울하거나 희망이 없다고 느낌','잠들기 어렵거나 자주 깨거나, 너무 많이 잠','피곤하거나 기운이 거의 없음','식욕이 줄거나 과식함','내가 잘못했거나 실패자라고 느끼거나, 나와 가족을 실망시켰다고 느낌','신문이나 TV 보기 같은 일에 집중하기 어려움','남들이 알아챌 만큼 느리게 움직이거나 말함, 또는 반대로 안절부절못함','차라리 죽는 것이 낫겠다거나 어떻게든 자신을 해치는 생각'];
+const GAD=['초조하거나 불안하거나 조마조마함','걱정을 멈추거나 조절할 수 없음','여러 가지 일에 대해 지나치게 걱정함','편하게 있기가 어려움','너무 안절부절해서 가만히 있기 힘듦','쉽게 짜증이 나거나 쉽게 성가셔짐','뭔가 끔찍한 일이 생길 것 같아 두려움'];
+const SCT=[['나는 대개',"self"],['우리 가족은',"fam"],['사람들이 나를 보면',"rel"],['요즘 가장 걱정되는 것은',"anx"],['아침에 눈을 뜨면',"dep"],['내가 가장 잘하는 것은',"self"],['친구들과 있을 때 나는',"rel"],['어머니(또는 아버지)와 나는',"fam"],['앞으로 1년 뒤의 나는',"dep"],['밤에 혼자 있으면',"anx"]];
+const DRAW=[['인물이 종이에 비해 매우 작음','self'],['인물의 얼굴 표정이 생략됨','rel'],['집에 문·창문이 없음','rel'],['필압이 매우 약하고 선이 끊김','dep'],['지우고 다시 그린 흔적이 많음','anx'],['가족 구성원이 서로 멀리 떨어져 그려짐','fam'],['나무가 말라 있거나 잎이 없음','dep']];
+const BEH=[['시선 접촉 회피','rel'],['단조롭고 위축된 정서 표현','dep'],['느린 말·움직임(정신운동 지연)','dep'],['손 떨림·안절부절','anx'],['자기 비하 발언 반복','self'],['가족 언급 시 뚜렷한 정서 변화','fam'],['죽음·자해 관련 언급','risk']];
+
+const st={phq:[2,2,1,2,1,2,1,1,0],gad:[1,1,2,1,0,1,1],
+ sct:[['남의 눈치를 많이 본다',-1],['각자 바쁘다',0],['별로 관심 없을 것 같다',-1],['일을 계속할 수 있을지',-1],['또 하루가 시작됐구나 싶다',-1],['그림 그리기',1],['주로 듣는 편이다',0],['',0],['잘 모르겠다',-1],['생각이 많아진다',-1]],
+ draw:new Set([0,3]),beh:new Set([1,2,4]),db:[]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+try{st.db=JSON.parse(localStorage.getItem('cs-db')||'[]')}catch(e){}
+
+const tabs=[['sum','종합 판단',1],['scale','표준 척도',0],['sct','문장완성',0],['draw','그림검사',0],['beh','행동관찰',1],['kb','지식베이스',1]];
+let cur='scale';
+const pro=()=>!document.body.classList.contains('client');
+function renderTabs(){$('tabs').innerHTML=tabs.map(([k,n,p])=>`<button class="${p?'pro ':''}${k===cur?'on':''}" data-t="${k}">${n}</button>`).join('');
+ document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='t-'+cur));}
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;cur=t;renderTabs();if(pro())$('t-'+t).scrollIntoView({behavior:'smooth'});};
+
+function qList(el,items,arr){$(el).innerHTML=items.map((q,i)=>`<div class="q"><span>${i+1}. ${q}</span><div class="opts">${opt.map((o,v)=>`<button data-i="${i}" data-v="${v}" class="${arr[i]===v?'on':''}" aria-pressed="${arr[i]===v}">${o}</button>`).join('')}</div></div>`).join('');}
+function onQ(el,arr){$(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;arr[+b.dataset.i]=+b.dataset.v;qList(el,el==='phq'?PHQ:GAD,arr);calc();};}
+qList('phq',PHQ,st.phq);qList('gad',GAD,st.gad);onQ('phq',st.phq);onQ('gad',st.gad);
+
+function renderSct(){$('sct').innerHTML=SCT.map(([s,d],i)=>`<div class="sct"><label for="s${i}">${i+1}. ${s} …</label><input id="s${i}" data-i="${i}" value="${esc(st.sct[i][0])}"><div class="tag pro">${D[d]} 영역 · 정서 코딩: ${[[-1,'부정','n'],[0,'중립','z'],[1,'긍정','p']].map(([v,t,c])=>`<button data-i="${i}" data-v="${v}" class="${c} ${st.sct[i][1]===v&&st.sct[i][0]?'on':''}">${t}</button>`).join('')}</div></div>`).join('');}
+renderSct();
+$('sct').oninput=e=>{const i=e.target.dataset.i;if(i!=null){st.sct[i][0]=e.target.value;calc();}};
+$('sct').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.sct[b.dataset.i][1]=+b.dataset.v;renderSct();calc();};
+
+function chk(el,items,set){$(el).innerHTML=items.map(([t,d],i)=>`<label><input type="checkbox" data-i="${i}" ${set.has(i)?'checked':''}><span>${t}<small>→ ${D[d]} 가설</small></span></label>`).join('');
+ $(el).onchange=e=>{const i=+e.target.dataset.i;e.target.checked?set.add(i):set.delete(i);calc();};}
+chk('drawChk',DRAW,st.draw);chk('behChk',BEH,st.beh);
+
+// 그림 캔버스
+const cv=$('cv'),cx=cv.getContext('2d');let dn=false;
+cx.lineWidth=3;cx.lineCap='round';cx.strokeStyle='#10201c';
+const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.onpointerdown=e=>{dn=true;cv.setPointerCapture(e.pointerId);cx.beginPath();cx.moveTo(...pt(e));};
+cv.onpointermove=e=>{if(!dn)return;cx.lineTo(...pt(e));cx.stroke();};
+cv.onpointerup=()=>dn=false;
+$('clr').onclick=()=>cx.clearRect(0,0,cv.width,cv.height);
+$('up').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{cx.clearRect(0,0,cv.width,cv.height);const s=Math.min(cv.width/im.width,cv.height/im.height);cx.drawImage(im,0,0,im.width*s,im.height*s);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);};
+
+const band=(v,c)=>c.find(([m])=>v<=m)[1];
+function calc(){
+ const ps=st.phq.reduce((a,b)=>a+(b||0),0),gs=st.gad.reduce((a,b)=>a+(b||0),0);
+ $('scoreBox').innerHTML=`<div><strong>${ps}</strong>PHQ-9 · ${band(ps,[[4,'최소'],[9,'경도'],[14,'중등도'],[19,'중등도-고도'],[27,'고도']])}</div><div><strong>${gs}</strong>GAD-7 · ${band(gs,[[4,'최소'],[9,'경도'],[14,'중등도'],[21,'고도']])}</div>`;
+ const sig={};for(const d in D)sig[d]={};
+ sig.dep.scale=Math.min(1,ps/15);sig.anx.scale=Math.min(1,gs/15);sig.risk.scale=st.phq[8]>0?1:0;
+ const per=(set,items,k)=>{for(const d in D){const n=[...set].filter(i=>items[i][1]===d).length,t=items.filter(x=>x[1]===d).length;if(t)sig[d][k]=Math.min(1,n*0.5);}};
+ per(st.beh,BEH,'beh');per(st.draw,DRAW,'draw');
+ for(const d in D){const a=SCT.map((s,i)=>[s[1],st.sct[i]]).filter(([x,r])=>x===d&&r[0].trim());if(a.length)sig[d].sct=a.filter(([,r])=>r[1]<0).length/a.length;}
+ let rows='',tot={};
+ for(const d in D){let sw=0,sv=0,cv2=0;const cells=S.map(s=>{const v=sig[d][s.k];if(v==null)return'<td>—</td>';sw+=s.w;sv+=s.w*v;if(v>=.5)cv2++;return`<td><span class="cell" style="background:color-mix(in srgb,#0f9a76 ${Math.round(v*85)}%,#f4faf6);color:${v>.45?'#fff':'inherit'}">${Math.round(v*100)}</span></td>`}).join('');
+  const c=sw?Math.round(sv/sw*100):0;tot[d]=[c,cv2];
+  rows+=`<tr><td><b>${D[d]}</b></td>${cells}<td><b>${c}</b></td><td><span class="badge ${cv2>=2?'b2':cv2?'b1':'b0'}">${cv2>=2?'작업가설 '+cv2:cv2?'단일 출처':'없음'}</span></td></tr>`;}
+ $('mx').innerHTML=rows;
+ $('scoreTop').innerHTML=$('scoreBox').innerHTML+`<div><strong>${st.sct.filter(r=>r[0].trim()).length}/${SCT.length}</strong>문장완성 응답</div><div><strong>${st.beh.size+st.draw.size}</strong>관찰 체크 수</div>`;
+ const ev={};for(const d in D)ev[d]=[];
+ if(ps)ev.dep.push(`PHQ-9 ${ps}점 <span>· 척도</span>`);if(gs)ev.anx.push(`GAD-7 ${gs}점 <span>· 척도</span>`);
+ if(st.phq[8]>0)ev.risk.push(`PHQ-9 9번: ${opt[st.phq[8]]} <span>· 척도</span>`);
+ st.beh.forEach(i=>ev[BEH[i][1]].push(`${BEH[i][0]} <span>· 행동</span>`));
+ SCT.forEach(([s,d],i)=>{const r=st.sct[i];if(r[0].trim()&&r[1]<0)ev[d].push(`“${esc(s)} ${esc(r[0])}” <span>· 문장</span>`)});
+ st.draw.forEach(i=>ev[DRAW[i][1]].push(`${DRAW[i][0]} <span>· 그림</span>`));
+ $('ev').innerHTML=Object.entries(ev).filter(([,a])=>a.length).sort((a,b)=>tot[b[0]][0]-tot[a[0]][0]).map(([d,a])=>`<div class="card"><h3>${D[d]} <span class="badge ${tot[d][1]>=2?'b2':'b1'}">${tot[d][0]}</span></h3><ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+ S.forEach((s,i)=>$('hw'+i).textContent='×'+s.w);
+ const risk=st.phq[8]>0||st.beh.has(6);$('risk').style.display=risk?'block':'none';
+ $('flow').innerHTML=S.map(s=>`<div class="src"><span>${s.n}</span><span class="bar"><i style="width:${s.w*100}%"></i></span><span>×${s.w}</span></div>`).join('')+
+  `<div class="arrow">근거 수렴 매트릭스 → 2개 이상 출처 일치 영역</div><div class="judge">${Object.entries(tot).filter(([,v])=>v[1]>=2).map(([d])=>D[d]).join(' · ')||'수렴 영역 없음'}<small>상담자가 면담 맥락으로 확인한 뒤 최종 판단</small></div>`;
+ st.tot=tot;
+}
+function renderKb(){$('kb').innerHTML=S.map((s,i)=>`<tr><td><b>${s.n}</b></td><td>${s.m}</td><td>${s.e}</td><td><input type="number" min="0" max="1" step="0.05" value="${s.w}" data-i="${i}" style="width:5.5em;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)"></td></tr>`).join('');}
+renderKb();
+$('kb').oninput=e=>{const i=e.target.dataset.i;if(i!=null){S[i].w=Math.max(0,Math.min(1,+e.target.value||0));calc();}};
+
+function renderDb(){$('db').innerHTML=st.db.length?st.db.slice().reverse().map(r=>`<div class="rec"><b>${esc(r.t)}</b> · 수렴: ${esc(r.c)}<br>${esc(r.n)}</div>`).join(''):'<p class="sample">저장된 사례가 없습니다.</p>';}
+renderDb();
+$('save').onclick=()=>{if(!$('ok').checked){$('msg').textContent='상담자 확인 체크가 필요합니다.';return;}
+ if(!$('note').value.trim()){$('msg').textContent='사례개념화를 작성해 주세요.';return;}
+ const d=new Date(),t=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+ st.db.push({t,c:Object.entries(st.tot).filter(([,v])=>v[1]>=2).map(([k])=>D[k]).join(', ')||'없음',n:$('note').value.trim()});
+ try{localStorage.setItem('cs-db',JSON.stringify(st.db))}catch(e){}
+ $('note').value='';$('ok').checked=false;$('msg').textContent='저장했습니다.';renderDb();};
+
+function mode(c){document.body.classList.toggle('client',!c);$('mC').classList.toggle('on',c);$('mK').classList.toggle('on',!c);
+ document.querySelector('.cli').hidden=c;if(!c&&['beh','sum','kb'].includes(cur))cur='scale';renderTabs();}
+$('mC').onclick=()=>mode(true);$('mK').onclick=()=>mode(false);
+renderTabs();calc();
+}
+</script>
+</body>
+</html>
