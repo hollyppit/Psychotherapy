@@ -19,7 +19,7 @@ UI 기준 프로토타입: `docs/prototype.html` (브라우저로 열어 보기)
 6. 투사검사(그림·문장) 신호는 가중치가 낮고 화면에 "가설" 표시. 가중치 기본값은 `src/lib/scoring.ts`.
 
 ## 스택
-- Vite + React + TypeScript, 배포 Cloudflare Pages
+- Vite + React + TypeScript, 배포 Cloudflare Workers 정적 자산(wrangler.jsonc, GitHub main 푸시 자동배포)
 - Supabase (Auth, Postgres + RLS). **만세력과 다른 Supabase 프로젝트를 쓸 것.**
 - 테스트: Vitest (`npm test`). 채점·수렴 로직은 반드시 테스트 동반.
 
