@@ -101,6 +101,17 @@ describe('온보딩과 센터 격리', () => {
   });
 });
 
+describe('조회 기록', () => {
+  it('자기 센터 내담자를 열면 VIEW 가 남고, 다른 센터 것은 거부한다', async () => {
+    await as(A);
+    const client = (await rows('select id from cs_clients'))[0].id;
+    await rows('select cs_log_view($1)', [client]);
+    expect(await rows("select actor from cs_audit_log where action = 'VIEW'")).toEqual([{ actor: A }]);
+    await as(C);
+    await expect(rows('select cs_log_view($1)', [client])).rejects.toThrow(/not_found/);
+  });
+});
+
 describe('관리자 화면', () => {
   it('원장이 아니면 센터를 만들거나 비밀번호를 다룰 수 없다', async () => {
     await as(B);

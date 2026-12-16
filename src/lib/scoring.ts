@@ -10,9 +10,11 @@ export interface CaseInput {
   phq9: Answer[];
   gad7: Answer[];
   sct: { text: string; valence: -1 | 0 | 1 }[];
-  draw: number[]; // DRAW_FEATURES index
-  beh: number[];  // BEHAVIORS index
+  draw?: number[]; // DRAW_FEATURES index. 없으면 미실시
+  beh?: number[];  // BEHAVIORS index. 없으면 미실시 ([] = 관찰했고 해당 없음)
 }
+
+export const taken = (a: Answer[]) => a.some(v => v != null);
 
 const sum = (a: Answer[]) => a.reduce<number>((s, v) => s + (v ?? 0), 0);
 
@@ -24,18 +26,22 @@ export function gadBand(score: number) {
 }
 
 export function hasRisk(c: CaseInput) {
-  return (c.phq9[8] ?? 0) > 0 || c.beh.includes(RISK_BEHAVIOR_INDEX);
+  return (c.phq9[8] ?? 0) > 0 || !!c.beh?.includes(RISK_BEHAVIOR_INDEX);
 }
 
 export type Signals = Record<Dim, Partial<Record<Source, number>>>;
 
 export function signals(c: CaseInput): Signals {
   const s = Object.fromEntries(Object.keys(DIMS).map(d => [d, {}])) as Signals;
-  s.dep.scale = Math.min(1, sum(c.phq9) / 15);
-  s.anx.scale = Math.min(1, sum(c.gad7) / 15);
-  s.risk.scale = (c.phq9[8] ?? 0) > 0 ? 1 : 0;
+  // 실시하지 않은 검사는 0점이 아니라 '자료 없음'
+  if (taken(c.phq9)) {
+    s.dep.scale = Math.min(1, sum(c.phq9) / 15);
+    s.risk.scale = (c.phq9[8] ?? 0) > 0 ? 1 : 0;
+  }
+  if (taken(c.gad7)) s.anx.scale = Math.min(1, sum(c.gad7) / 15);
 
-  const checklist = (picked: number[], items: [string, Dim][], k: Source) => {
+  const checklist = (picked: number[] | undefined, items: [string, Dim][], k: Source) => {
+    if (!picked) return;
     for (const d of Object.keys(DIMS) as Dim[]) {
       if (!items.some(x => x[1] === d)) continue;
       const n = picked.filter(i => items[i]?.[1] === d).length;

@@ -48,3 +48,18 @@ textarea:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 .card p { margin: 0; white-space: pre-wrap; }
 .meta { font-size: 13px; color: var(--mute); }
 .tag { font-size: 13px; background: var(--soft); border-radius: 999px; padding: 2px 10px; }
+/* 평가 입력 */
+[hidden] { display: none !important; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px; }
+.q { border: 0; border-bottom: 1px solid var(--line); margin: 0; padding: 12px 0; display: grid; gap: 8px; }
+.q legend { padding: 0; float: left; width: 100%; font-weight: 500; }
+.q legend + * { clear: both; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.check input { width: 20px; height: 20px; min-height: 0; margin-top: 3px; flex: none; accent-color: var(--g); }
+form > .prim { margin-top: 12px; }
+.date { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.date input { width: auto; }
+.consent { justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.safety { margin-bottom: 18px; }
+.safety summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+th, td, .badge { white-space: nowrap; }

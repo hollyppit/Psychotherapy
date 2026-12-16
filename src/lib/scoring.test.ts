@@ -28,6 +28,11 @@ describe('risk', () => {
 });
 
 describe('convergence', () => {
+  it('실시하지 않은 검사는 0점이 아니라 자료 없음', () => {
+    const c: CaseInput = { phq9: Array(9).fill(null), gad7: Array(7).fill(null), sct: [], beh: [1] };
+    const dep = synthesize(c).find(x => x.dim === 'dep')!;
+    expect(dep.weighted).toBe(50); // 행동관찰만으로 계산
+  });
   it('단일 출처는 작업가설이 되지 않는다', () => {
     const c = empty(); c.draw = [3, 6]; // 그림만 우울 신호
     const dep = synthesize(c).find(x => x.dim === 'dep')!;

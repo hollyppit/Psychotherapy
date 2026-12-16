@@ -4,7 +4,8 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { Admin } from '../admin/Admin';
 import { errorText } from '../lib/authErrors';
 import { AuthScreen } from './AuthScreen';
-import { SampleBoard } from './SampleBoard';
+import { ClientView } from './ClientView';
+import { Clients, type Client } from './Clients';
 
 export function Workspace({ sb }: { sb: SupabaseClient }) {
   // undefined = 확인 중
@@ -48,7 +49,8 @@ const adminButton = <button onClick={() => { window.location.hash = 'admin'; }}>
 
 function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
   // undefined = 확인 중
-  const [clients, setClients] = useState<string[]>();
+  const [clients, setClients] = useState<Client[]>();
+  const [selected, setSelected] = useState<string>();
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -60,9 +62,9 @@ function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
       const made = await sb.rpc('cs_create_center', { p_center_name: '내 상담실', p_display_name: '원장' });
       if (made.error && !/already_onboarded/.test(made.error.message)) return setError(errorText(made.error.message));
     }
-    const list = await sb.from('cs_clients').select('code').order('code');
+    const list = await sb.from('cs_clients').select('id, code, birth_year').order('code');
     if (list.error) return setError(errorText(list.error.message));
-    setClients(list.data.map(c => c.code as string));
+    setClients(list.data as Client[]);
   }, [sb, userId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -77,6 +79,7 @@ function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
     );
   }
 
+  const current = clients.find(c => c.id === selected);
   return (
     <>
       <header className="app">
@@ -88,12 +91,12 @@ function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
           </div>
         </div>
       </header>
-      <main className="wrap" style={{ paddingTop: 24 }}>
-        {error && <p className="error" role="alert">{error}</p>}
-        <h2>내담자</h2>
-        {clients.length === 0
-          ? <><p className="demo">아직 등록된 내담자가 없습니다. 내담자 등록은 다음 단계에서 추가됩니다. 아래는 샘플 사례입니다(저장 안 됨).</p><SampleBoard /></>
-          : <ul>{clients.map(c => <li key={c}>{c}</li>)}</ul>}
+      <main className="wrap layout">
+        <Clients sb={sb} userId={userId} clients={clients} selected={selected} onSelect={setSelected}
+          onAdded={id => { setSelected(id); void load(); }} />
+        {current
+          ? <ClientView key={current.id} sb={sb} userId={userId} client={current} />
+          : <section>{error ? <p className="error" role="alert">{error}</p> : <p className="demo">{clients.length ? '내담자를 선택하세요.' : '먼저 내담자를 등록하세요.'}</p>}</section>}
       </main>
     </>
   );
