@@ -1,13 +1,10 @@
-// Supabase 연결 모드: 로그인 → 온보딩 → 센터 화면
+// Supabase 연결 모드: 로그인 → 사례 보드. 1인용이라 센터는 첫 로그인 때 알아서 만든다.
 import { useCallback, useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { Admin } from '../admin/Admin';
 import { errorText } from '../lib/authErrors';
 import { AuthScreen } from './AuthScreen';
 import { SampleBoard } from './SampleBoard';
-import { Onboarding } from './Onboarding';
-
-interface Profile { name: string; center: string; clients: string[] }
 
 export function Workspace({ sb }: { sb: SupabaseClient }) {
   // undefined = 확인 중
@@ -50,34 +47,34 @@ function Pages({ sb, userId }: { sb: SupabaseClient; userId: string }) {
 const adminButton = <button onClick={() => { window.location.hash = 'admin'; }}>관리자</button>;
 
 function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
-  // null = 소속 센터 없음(온보딩 필요)
-  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  // undefined = 확인 중
+  const [clients, setClients] = useState<string[]>();
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
-    const me = await sb.from('cs_counselors').select('display_name, centers:cs_centers(name)').eq('id', userId).maybeSingle();
+    const me = await sb.from('cs_counselors').select('id').eq('id', userId).maybeSingle();
     if (me.error) return setError(errorText(me.error.message));
-    if (!me.data) return setProfile(null);
+    if (!me.data) {
+      // 원장 계정만 만들 수 있다(DB 에서 확인). 동시에 두 번 불려 이미 만들어진 경우는 통과.
+      const made = await sb.rpc('cs_create_center', { p_center_name: '내 상담실', p_display_name: '원장' });
+      if (made.error && !/already_onboarded/.test(made.error.message)) return setError(errorText(made.error.message));
+    }
     const list = await sb.from('cs_clients').select('code').order('code');
     if (list.error) return setError(errorText(list.error.message));
-    const row = me.data as unknown as { display_name: string; centers: { name: string } };
-    setProfile({ name: row.display_name, center: row.centers.name, clients: list.data.map(c => c.code as string) });
+    setClients(list.data.map(c => c.code as string));
   }, [sb, userId]);
 
   useEffect(() => { void load(); }, [load]);
 
   const logout = <button onClick={() => void sb.auth.signOut()}>로그아웃</button>;
 
-  if (profile === undefined) {
+  if (clients === undefined) {
     return (
       <main className="wrap narrow">
-        {error ? <><p className="error" role="alert">{error}</p><div className="tabs"><button onClick={() => void load()}>다시 시도</button>{logout}</div></> : <p>불러오는 중…</p>}
+        {error ? <><p className="error" role="alert">{error}</p><div className="tabs"><button onClick={() => void load()}>다시 시도</button>{adminButton}{logout}</div></> : <p>불러오는 중…</p>}
       </main>
     );
-  }
-  if (profile === null) {
-    return <><Onboarding sb={sb} onDone={() => void load()} /><div className="wrap narrow tabs">{adminButton}{logout}</div></>;
   }
 
   return (
@@ -86,7 +83,6 @@ function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
         <div className="wrap">
           <h1 style={{ fontSize: 20, color: 'var(--deep)' }}>사례개념화 보드</h1>
           <div className="who">
-            <span className="demo">{profile.center} · {profile.name}</span>
             {adminButton}
             {logout}
           </div>
@@ -95,9 +91,9 @@ function Center({ sb, userId }: { sb: SupabaseClient; userId: string }) {
       <main className="wrap" style={{ paddingTop: 24 }}>
         {error && <p className="error" role="alert">{error}</p>}
         <h2>내담자</h2>
-        {profile.clients.length === 0
+        {clients.length === 0
           ? <><p className="demo">아직 등록된 내담자가 없습니다. 내담자 등록은 다음 단계에서 추가됩니다. 아래는 샘플 사례입니다(저장 안 됨).</p><SampleBoard /></>
-          : <ul>{profile.clients.map(c => <li key={c}>{c}</li>)}</ul>}
+          : <ul>{clients.map(c => <li key={c}>{c}</li>)}</ul>}
       </main>
     </>
   );
