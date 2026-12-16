@@ -63,3 +63,5 @@ form > .prim { margin-top: 12px; }
 .safety { margin-bottom: 18px; }
 .safety summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 th, td, .badge { white-space: nowrap; }
+button.tag { min-height: 32px; border: 0; }
+select { font: inherit; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); }

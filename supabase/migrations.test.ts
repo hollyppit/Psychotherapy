@@ -112,6 +112,25 @@ describe('조회 기록', () => {
   });
 });
 
+describe('동의', () => {
+  it('세 가지가 모두 있어야 평가를 저장하고, 안전평가는 동의 없이도 남긴다', async () => {
+    await as(A);
+    const session = (await rows('select id, client_id from cs_sessions limit 1'))[0];
+    const agree = (kind: string) => rows(
+      `insert into cs_consents(client_id, kind, version, recorded_by) values ($1, $2, 'v', $3)`, [session.client_id, kind, A]);
+    const assess = () => rows(
+      `insert into cs_assessments(session_id, type, payload, created_by) values ($1, 'phq9', '{}', $2)`, [session.id, A]);
+    await rows(`insert into cs_safety_assessments(session_id, action_taken, created_by) values ($1, 'x', $2)`, [session.id, A]);
+    await agree('assessment');
+    await expect(assess()).rejects.toThrow(/row-level security/);
+    await agree('personal_info');
+    await agree('sensitive_info');
+    await assess();
+    await rows(`update cs_consents set withdrawn_at = now() where kind = 'sensitive_info'`);
+    await expect(assess()).rejects.toThrow(/row-level security/);
+  });
+});
+
 describe('관리자 화면', () => {
   it('원장이 아니면 센터를 만들거나 비밀번호를 다룰 수 없다', async () => {
     await as(B);
