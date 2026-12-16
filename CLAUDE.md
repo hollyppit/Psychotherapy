@@ -20,7 +20,9 @@ UI 기준 프로토타입: `docs/prototype.html` (브라우저로 열어 보기)
 
 ## 스택
 - Vite + React + TypeScript, 배포 Cloudflare Workers 정적 자산(wrangler.jsonc, GitHub main 푸시 자동배포)
-- Supabase (Auth, Postgres + RLS). **만세력과 다른 Supabase 프로젝트를 쓸 것.**
+- Supabase (Auth, Postgres + RLS). **만세력과 다른 Supabase 프로젝트를 쓸 것.** 현재 `mantrahome1`(홈페이지 등과 공용, 이 앱 테이블은 `cs_`, 지식 창고는 `kb_`). `supabase db push` 를 쓰지 말고 SQL 로 적용한다. 실제 내담자 자료를 넣기 전에 전용 프로젝트 분리를 다시 검토할 것(다른 앱의 서버 비밀 키로도 읽을 수 있음).
+- 관리자 화면(`#admin`): 원장 계정 + 관리자 비밀번호 → 지식 창고(`src/admin/knowledge`, thinktank1 저장소에서 복사)
+- 로그인: Google 전용, 현재 1인용(초대·이메일 가입 화면 없음, DB 의 센터 구조·초대 함수는 유지). 첫 로그인 후 Supabase 에서 새 가입 끄기.
 - 테스트: Vitest (`npm test`). 채점·수렴 로직은 반드시 테스트 동반.
 
 ## 명령
